@@ -5,4 +5,4 @@ from pyfake.core.timeseries import Timeseries
 
 fake = Fake()
 
-__all__ = ["GeneratorContext", "Pyfake", "Timeseries", "fake", "register"]
+__all__ = ["Fake", "GeneratorContext", "Pyfake", "Timeseries", "fake", "register"]

@@ -28,6 +28,21 @@ def _merge_overrides(
 
 
 class Pyfake:
+    """
+    A generator bound to one model. `Fake` creates one of these for every call.
+
+    The random stream continues between calls to `generate`, so each call returns new
+    rows.
+
+    Args:
+        schema: The Pydantic model to generate.
+        seed: Makes the output reproducible.
+        context: The random stream and reference time to use instead of a new one. When
+            given, `seed` is ignored.
+        generators: Custom generators, keyed by type. They take precedence over the ones
+            registered with `pyfake.register`.
+    """
+
     def __init__(
         self,
         schema: type[BaseModel],
@@ -48,6 +63,24 @@ class Pyfake:
         seed: int | None = None,
         as_dict: bool | None = True,
     ) -> BaseModel | dict[str, Any] | list[BaseModel | dict[str, Any]]:
+        """
+        Generate rows in one call, without keeping the instance.
+
+        Args:
+            schema: The Pydantic model to generate.
+            num: How many rows to generate.
+            seed: Makes the output reproducible.
+            as_dict: Return dicts if true, model instances otherwise.
+
+        Returns:
+            One row when `num` is 1, otherwise a list of rows.
+
+        Raises:
+            ValueError: If `num` is negative.
+            GeneratorNotFound: If a field has a type that pyfake can't generate.
+            InvalidConstraints: If no value can satisfy a field's constraints.
+            pydantic.ValidationError: If a generated value fails the model's validation.
+        """
         return cls(schema, seed).generate(num, as_dict=as_dict)
 
     def generate(
@@ -57,11 +90,24 @@ class Pyfake:
         overrides: Mapping[str, Any] | None = None,
     ) -> BaseModel | dict[str, Any] | list[BaseModel | dict[str, Any]]:
         """
-        Generate `num` instances. `num=1` (or None) returns a single instance,
-        any other number returns a list (empty for `num=0`).
+        Generate rows of the model.
 
-        `overrides` maps field names (dotted for nested models, e.g. "address.city")
-        to a value, or to a callable that is called with a `GeneratorContext` for every row.
+        Args:
+            num: How many rows to generate. `None` means 1.
+            as_dict: Return dicts if true, model instances otherwise.
+            overrides: Values for specific fields, keyed by field name. Dotted keys such
+                as `"address.city"` reach nested models. A callable is called with a
+                `GeneratorContext` for every row.
+
+        Returns:
+            One row when `num` is 1, otherwise a list of rows.
+
+        Raises:
+            ValueError: If `num` is negative.
+            GeneratorNotFound: If a field has a type that pyfake can't generate.
+            InvalidConstraints: If no value can satisfy a field's constraints.
+            InvalidOverride: If an override doesn't match a field of the model.
+            pydantic.ValidationError: If a value fails the model's validation.
         """
         if num is None:
             num = 1
@@ -87,6 +133,18 @@ class Pyfake:
 
 
 class Fake:
+    """
+    Generates fake data for Pydantic models.
+
+    `pyfake.fake` is a ready-made instance without a seed. Create your own for a seeded
+    stream, or to keep custom generators separate.
+
+    Args:
+        seed: Makes the output reproducible. The instance keeps one random stream across
+            calls, so each call returns new rows and the whole sequence is the same on
+            every run.
+    """
+
     def __init__(self, seed: int | None = None):
         self._seed = seed
         # A seeded Fake keeps one random stream across calls, so successive calls return
@@ -97,12 +155,21 @@ class Fake:
 
     def register(self, type_: Any, fn: Callable[..., Any]) -> None:
         """
-        Register `fn` as the generator for `type_` on this instance only.
+        Register a generator for a type on this instance only.
 
-        `fn` is called as `fn(ctx, **constraints)`: `ctx` is a `GeneratorContext` and
-        `constraints` holds the field's constraints that are set (e.g. `min_length`, `ge`).
-        Registering a type again replaces its generator, and built-in types can be overridden.
-        Takes precedence over generators registered with `pyfake.register()`.
+        Registering a type again replaces its generator, and built-in types can be
+        replaced too. Takes precedence over generators registered with
+        `pyfake.register`.
+
+        Args:
+            type_: The type to generate. Fields match on this exact type, not on
+                subclasses.
+            fn: Called as `fn(ctx, **constraints)`. `ctx` is a `GeneratorContext`, and
+                `constraints` holds the constraints set on the field, such as `ge` or
+                `min_length`.
+
+        Raises:
+            TypeError: If `fn` isn't callable or `type_` isn't hashable.
         """
         _check_registration(type_, fn)
         self._generators[type_] = fn
@@ -118,10 +185,31 @@ class Fake:
         **field_overrides: Any,
     ) -> BaseModel | dict[str, Any] | list[BaseModel | dict[str, Any]]:
         """
-        Generate `num` rows of `schema`. Fields can be overridden with `overrides={...}`
-        or as keyword arguments (`fake(User, email="a@b.com")`). Fields named like a
-        parameter of this method (`schema`, `num`, `as_dict`, `seed`, `overrides`) can only
-        be overridden with `overrides={...}`.
+        Generate rows of a model.
+
+        A field named like a parameter of this method (`schema`, `num`, `as_dict`, `seed`
+        or `overrides`) can only be overridden with `overrides={...}`.
+
+        Args:
+            schema: The Pydantic model to generate.
+            num: How many rows to generate.
+            as_dict: Return dicts if true, model instances otherwise.
+            seed: Start a fresh random stream from this seed, for this call only.
+            overrides: Values for specific fields, keyed by field name. Dotted keys such
+                as `"address.city"` reach nested models. A callable is called with a
+                `GeneratorContext` for every row.
+            **field_overrides: The same as `overrides`, as keyword arguments.
+
+        Returns:
+            One row when `num` is 1, otherwise a list of rows.
+
+        Raises:
+            TypeError: If a field is given both in `overrides` and as a keyword argument.
+            ValueError: If `num` is negative.
+            GeneratorNotFound: If a field has a type that pyfake can't generate.
+            InvalidConstraints: If no value can satisfy a field's constraints.
+            InvalidOverride: If an override doesn't match a field of the model.
+            pydantic.ValidationError: If a value fails the model's validation.
         """
         merged = _merge_overrides(overrides, field_overrides)
 
@@ -143,6 +231,21 @@ class Fake:
         overrides: Mapping[str, Any] | None = None,
         **field_overrides: Any,
     ) -> dict[str, Any] | list[dict[str, Any]]:
+        """
+        Generate rows as dicts. The same as calling the instance.
+
+        Args:
+            schema: The Pydantic model to generate.
+            num: How many rows to generate.
+            seed: Start a fresh random stream from this seed, for this call only.
+            overrides: Values for specific fields, keyed by field name. Dotted keys such
+                as `"address.city"` reach nested models. A callable is called with a
+                `GeneratorContext` for every row.
+            **field_overrides: The same as `overrides`, as keyword arguments.
+
+        Returns:
+            One dict when `num` is 1, otherwise a list of dicts.
+        """
         return cast(
             "dict[str, Any] | list[dict[str, Any]]",
             self(
@@ -163,6 +266,21 @@ class Fake:
         overrides: Mapping[str, Any] | None = None,
         **field_overrides: Any,
     ) -> BaseModel | list[BaseModel]:
+        """
+        Generate rows as instances of the model.
+
+        Args:
+            schema: The Pydantic model to generate.
+            num: How many rows to generate.
+            seed: Start a fresh random stream from this seed, for this call only.
+            overrides: Values for specific fields, keyed by field name. Dotted keys such
+                as `"address.city"` reach nested models. A callable is called with a
+                `GeneratorContext` for every row.
+            **field_overrides: The same as `overrides`, as keyword arguments.
+
+        Returns:
+            One instance when `num` is 1, otherwise a list of instances.
+        """
         return cast(
             "BaseModel | list[BaseModel]",
             self(
@@ -183,6 +301,25 @@ class Fake:
         overrides: Mapping[str, Any] | None = None,
         **field_overrides: Any,
     ) -> str:
+        """
+        Generate rows as an indented JSON string.
+
+        Values that JSON has no type for, such as datetimes and sets, are written with
+        `str()`. Use `model_dump_json()` on the result of `Fake.model` for the JSON that
+        Pydantic would produce.
+
+        Args:
+            schema: The Pydantic model to generate.
+            num: How many rows to generate.
+            seed: Start a fresh random stream from this seed, for this call only.
+            overrides: Values for specific fields, keyed by field name. Dotted keys such
+                as `"address.city"` reach nested models. A callable is called with a
+                `GeneratorContext` for every row.
+            **field_overrides: The same as `overrides`, as keyword arguments.
+
+        Returns:
+            A JSON object when `num` is 1, otherwise a JSON array.
+        """
         data = self(
             schema=schema,
             num=num,
@@ -194,6 +331,16 @@ class Fake:
         return json.dumps(data, indent=4, default=str)
 
     def seed(self, seed: int) -> "Fake":
+        """
+        Create a seeded copy of this instance. The instance itself doesn't change.
+
+        Args:
+            seed: The seed for the new instance.
+
+        Returns:
+            A new `Fake` that starts with a copy of this instance's registered
+            generators.
+        """
         # The new instance starts with a copy of this instance's registered generators
         seeded = Fake(seed=seed)
         seeded._generators = dict(self._generators)

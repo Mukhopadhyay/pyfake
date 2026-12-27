@@ -17,11 +17,8 @@ jobs:
     steps:
       - uses: actions/configure-pages@v5
       - uses: actions/checkout@v5
-      - uses: actions/setup-python@v5
-        with:
-          python-version: 3.x
-      - run: pip install zensical termynal
-      - run: zensical build --clean
+      - uses: astral-sh/setup-uv@v6
+      - run: uv run --python 3.12 --only-group docs zensical build --clean --strict
       - uses: actions/upload-pages-artifact@v4
         with:
           path: site

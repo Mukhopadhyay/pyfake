@@ -49,12 +49,19 @@ def _check_registration(type_: Any, fn: Callable[..., Any]) -> None:
 
 def register(type_: Any, fn: Callable[..., Any]) -> None:
     """
-    Register `fn` as the generator for `type_` for every `Fake` instance.
+    Register a generator for a type on every `Fake` instance.
 
-    `fn` is called as `fn(ctx, **constraints)`: `ctx` is a `GeneratorContext` and
-    `constraints` holds the field's constraints that are set (e.g. `min_length`, `ge`).
-    Registering a type again replaces its generator, and built-in types can be overridden.
-    A generator registered on a `Fake` instance takes precedence over this one.
+    Registering a type again replaces its generator, and built-in types can be replaced
+    too. A generator registered with `Fake.register` takes precedence over this one.
+
+    Args:
+        type_: The type to generate. Fields match on this exact type, not on subclasses.
+        fn: Called as `fn(ctx, **constraints)`. `ctx` is a `GeneratorContext`, and
+            `constraints` holds the constraints set on the field, such as `ge` or
+            `min_length`.
+
+    Raises:
+        TypeError: If `fn` isn't callable or `type_` isn't hashable.
     """
     _check_registration(type_, fn)
     _global_generators[type_] = fn
