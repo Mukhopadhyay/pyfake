@@ -1,0 +1,45 @@
+:root,
+[data-md-color-scheme="default"] {
+  --md-primary-fg-color: #a8480f;
+  --md-primary-fg-color--light: #c8652a;
+  --md-primary-fg-color--dark: #7f350a;
+  --md-accent-fg-color: #c8571b;
+  --md-accent-fg-color--transparent: #c8571b1a;
+  --md-typeset-a-color: #a8480f;
+}
+
+[data-md-color-scheme="slate"] {
+  --md-primary-fg-color: #ef9a62;
+  --md-primary-fg-color--light: #f6b88f;
+  --md-primary-fg-color--dark: #d97b3f;
+  --md-primary-bg-color: #1b0f07;
+  --md-accent-fg-color: #f2a676;
+  --md-accent-fg-color--transparent: #f2a6761f;
+  --md-typeset-a-color: #ef9a62;
+}
+
+/* Home page */
+.md-typeset .hero {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+  gap: 2.4rem;
+  align-items: center;
+  margin: 1.2rem 0 3rem;
+}
+.md-typeset .hero h1 {
+  margin: 0 0 0.8rem;
+  font-size: 2rem;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+.md-typeset .hero h1 .headerlink { display: none; }
+.md-typeset .hero__lead { font-size: 0.9rem; line-height: 1.6; }
+
+@media screen and (max-width: 59.9375em) {
+  .md-typeset .hero { grid-template-columns: minmax(0, 1fr); gap: 1.2rem; }
+  .md-typeset .hero h1 { font-size: 1.6rem; }
+}
+
+/* The floated edit buttons would narrow the hero, so hide them on the home page only */
+.md-content__inner:has(.hero) > .md-content__button { display: none; }
