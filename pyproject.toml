@@ -47,21 +47,27 @@ Changelog = "https://mukhopadhyay.is-a.dev/pyfake/CHANGELOG/"
 
 [dependency-groups]
 dev = [
+    "fastapi",
+    "httpx",
     "marimo>=0.17.6",
     "matplotlib>=3.10.8",
     "mypy>=2.4.0",
     "pre-commit>=4.6.2",
     "pytest>=8.4.2",
     "pytest-cov>=7.0.0",
+    "pytest-examples>=0.0.18",
     "rich>=14.3.1",
     "ruff>=0.17.2",
 ]
-docs = ["termynal>=0.14.0", "zensical>=0.0.27"]
+docs = ["mkdocstrings-python>=2.0.12", "zensical>=0.1.8"]
 
+[tool.uv.dependency-groups]
+# mkdocstrings-python needs Python 3.11+
+docs = { requires-python = ">=3.12" }
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-addopts = "--cov=pyfake --cov-report=term-missing --strict-markers"
+addopts = "--cov=pyfake --cov-report=term-missing --strict-markers -m 'not docs'"
 markers = [
     "datatypes: Unit tests for all datatypes together.",
     "integer: All integer related tests, generator + pydantic integration.",
@@ -78,6 +84,7 @@ markers = [
     "complex: Tests for complex types (list, set, tuple, dict, enum, literal, nested models).",
     "network: Email, URL and IP address related tests, generator + pydantic integration.",
     "timeseries: Tests for the `Timeseries` generator.",
+    "docs: Runs every snippet in the docs.",
 ]
 
 [build-system]
@@ -150,6 +157,9 @@ unfixable = []
 dummy-variable-rgx = "^(_+|(_+[\\p{XID_Continue}]*[\\p{XID_Continue}--_]+?))$"
 
 [tool.ruff.format]
+# Ruff would turn the `#>` output comments in Markdown snippets into `# >`
+exclude = ["*.md"]
+
 # Like Black, use double quotes for strings.
 quote-style = "double"
 

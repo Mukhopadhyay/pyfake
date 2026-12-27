@@ -48,6 +48,30 @@ class AnomalyDict(TypedDict):
 
 
 class Timeseries:
+    """
+    Generates a synthetic time series: a baseline and a linear trend, with optional
+    noise, seasonality, anomalies and missing values.
+
+    Args:
+        start: When the series starts, as a `datetime` or an ISO 8601 string.
+        periods: How many points to generate.
+        freq: The spacing between points: `"minute"`, `"hour"`, `"day"`, `"week"` or
+            `"month"`. A month is a fixed 30 days.
+        trend: `"upward"`, `"downward"` or `"flat"` for a slope of 0.1, -0.1 or 0 per
+            period, or a dict with `type` and `slope`.
+        baseline: The value the trend starts from.
+        seed: Makes the noise, anomalies and missing values reproducible.
+        noise: The standard deviation of Gaussian noise, or a dict with `distribution`
+            (`"normal"` or `"uniform"`), `mean` and `std`. Uniform noise lies between
+            `mean - std` and `mean + std`.
+        seasonality: One or more sine waves. Each is the name of a cycle length, or a
+            dict with `type` and `amplitude`.
+        anomalies: A dict with `type`, `magnitude`, and either `count` or `percentage`.
+        missing: The probability that a value is replaced by NaN.
+        min_value: Raise lower values to this one.
+        max_value: Lower higher values to this one.
+    """
+
     def __init__(
         self,
         start: datetime | str,
@@ -67,17 +91,6 @@ class Timeseries:
         max_value: float | None = None,
         # end: Optional[datetime | str] = None,
     ):
-        """
-        # Timeseries Data Generator
-        ### Noise
-        - If noise is a single number, it is interpreted as the standard deviation of Gaussian noise.
-        - If noise is a NoiseDict, it can specify either a normal or uniform distribution for the noise.
-            - For **normal** distribution, `mean` and `std` parameters are used.
-            - For **uniform** distribution, `mean` and `std` parameters define the range of the uniform distribution
-                as [mean - std, mean + std].
-
-        """
-
         if isinstance(start, str):
             start = datetime.fromisoformat(start)
         self.start = start
@@ -250,6 +263,19 @@ class Timeseries:
         return list(zip(t, y))
 
     def generate(self) -> list[tuple[datetime, Any]]:
+        """
+        Generate the series.
+
+        With a seed, every call returns the same series.
+
+        Returns:
+            One `(datetime, value)` pair per period, in chronological order. The values
+            are NumPy floats.
+
+        Raises:
+            ValueError: If the anomaly `type` is unknown, or if there are more anomalies
+                than periods.
+        """
         self._set_seed()
         t = self._generate_time_index()
         y = self._generate_baseline()
